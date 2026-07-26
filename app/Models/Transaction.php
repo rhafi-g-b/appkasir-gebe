@@ -14,8 +14,9 @@ class Transaction extends Model
         'total_items',
         'total_price',
         'payment_method',
+        'cashier_name',
         'status',
-        'cashier_name'
+        'snap_token',
     ];
 
     public function items()

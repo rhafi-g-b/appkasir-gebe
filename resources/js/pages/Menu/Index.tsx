@@ -8,6 +8,7 @@ export interface Product {
     name: string;
     price: number;
     category: string;
+    image: string | null;
 }
 
 interface Props {
@@ -19,18 +20,20 @@ export default function Index({ products }: Props) {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [modalMode, setModalMode] = useState<'add' | 'edit'>('add');
     const [editingId, setEditingId] = useState<number | null>(null);
+    const [previewImage, setPreviewImage] = useState<string | null>(null);
     
-    // State untuk Modal Hapus Kustom
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [itemToDelete, setItemToDelete] = useState<number | null>(null);
     
     const [toastMessage, setToastMessage] = useState<string>('');
     const [isToastVisible, setIsToastVisible] = useState<boolean>(false);
 
-    const { data, setData, post, put, delete: destroy, reset, clearErrors, processing, errors } = useForm({
+    const { data, setData, post, delete: destroy, reset, clearErrors, processing, errors } = useForm({
         name: '',
         price: '',
-        category: 'Makanan'
+        category: 'Makanan',
+        image: null as File | null,
+        _method: 'post'
     });
 
     const filteredProducts = products.filter(product => 
@@ -43,10 +46,20 @@ export default function Index({ products }: Props) {
         setIsToastVisible(true);
     };
 
+    const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            setData('image', file);
+            setPreviewImage(URL.createObjectURL(file));
+        }
+    };
+
     const openAddModal = () => {
         setModalMode('add');
         setEditingId(null);
+        setPreviewImage(null);
         reset();
+        setData('_method', 'post');
         clearErrors();
         setIsModalOpen(true);
     };
@@ -54,10 +67,13 @@ export default function Index({ products }: Props) {
     const openEditModal = (product: Product) => {
         setModalMode('edit');
         setEditingId(product.id);
+        setPreviewImage(product.image);
         setData({
             name: product.name,
             price: product.price.toString(),
-            category: product.category
+            category: product.category,
+            image: null,
+            _method: 'put'
         });
         clearErrors();
         setIsModalOpen(true);
@@ -65,6 +81,7 @@ export default function Index({ products }: Props) {
 
     const closeModal = () => {
         setIsModalOpen(false);
+        setPreviewImage(null);
         reset();
     };
 
@@ -72,13 +89,15 @@ export default function Index({ products }: Props) {
         e.preventDefault();
         if (modalMode === 'add') {
             post('/menu', { 
+                forceFormData: true,
                 onSuccess: () => {
                     closeModal();
                     showToast('Menu baru berhasil ditambahkan!');
                 } 
             });
         } else {
-            put(`/menu/${editingId}`, { 
+            post(`/menu/${editingId}`, { 
+                forceFormData: true,
                 onSuccess: () => {
                     closeModal();
                     showToast('Data menu berhasil diperbarui!');
@@ -87,13 +106,11 @@ export default function Index({ products }: Props) {
         }
     };
 
-    // Fungsi untuk memunculkan modal hapus
     const handleDeleteClick = (id: number) => {
         setItemToDelete(id);
         setIsDeleteModalOpen(true);
     };
 
-    // Fungsi untuk mengeksekusi penghapusan
     const confirmDelete = () => {
         if (itemToDelete !== null) {
             destroy(`/menu/${itemToDelete}`, {
@@ -121,10 +138,10 @@ export default function Index({ products }: Props) {
 
             <div className="p-4 lg:p-8 h-full flex flex-col bg-gray-50/30 items-center relative">
                 <div className="w-full max-w-7xl flex flex-col h-full overflow-hidden">
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 flex-shrink-0">
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 shrink-0">
                         <div>
                             <h1 className="text-2xl font-extrabold text-gray-900 tracking-tight">Manajemen Menu</h1>
-                            <p className="text-sm text-gray-500 mt-1">Kelola daftar produk dan harga</p>
+                            <p className="text-sm text-gray-500 mt-1">Kelola daftar produk, harga, dan foto katalog</p>
                         </div>
                         
                         <div className="w-full sm:w-auto flex gap-3">
@@ -137,7 +154,7 @@ export default function Index({ products }: Props) {
                             />
                             <button 
                                 onClick={openAddModal}
-                                className="w-11 h-11 sm:w-auto sm:h-auto sm:px-5 sm:py-2.5 bg-gray-900 text-white text-sm font-bold rounded-xl hover:bg-black transition-all shadow-sm hover:shadow-lg hover:shadow-gray-900/20 active:scale-95 flex items-center justify-center gap-2 flex-shrink-0"
+                                className="w-11 h-11 sm:w-auto sm:h-auto sm:px-5 sm:py-2.5 bg-gray-900 text-white text-sm font-bold rounded-xl hover:bg-black transition-all shadow-sm hover:shadow-lg hover:shadow-gray-900/20 active:scale-95 flex items-center justify-center gap-2 shrink-0"
                             >
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4"></path></svg>
                                 <span className="hidden sm:block">Tambah Menu</span>
@@ -149,14 +166,21 @@ export default function Index({ products }: Props) {
                         <div className="md:hidden space-y-3.5">
                             {filteredProducts.map(product => (
                                 <div key={product.id} className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm flex flex-col gap-3">
-                                    <div className="flex justify-between items-start">
-                                        <div>
-                                            <div className="font-bold text-gray-900 text-sm leading-tight mb-1.5">{product.name}</div>
-                                            <span className="inline-block px-2 py-1 bg-gray-100 text-gray-600 rounded-md text-[10px] font-bold uppercase tracking-wider">
+                                    <div className="flex items-center gap-3.5">
+                                        <div className="w-16 h-16 rounded-xl bg-gray-100 border border-gray-200 overflow-hidden shrink-0 flex items-center justify-center">
+                                            {product.image ? (
+                                                <img src={product.image} alt={product.name} className="w-full h-full object-cover" />
+                                            ) : (
+                                                <svg className="w-6 h-6 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                            )}
+                                        </div>
+                                        <div className="flex-1">
+                                            <div className="font-bold text-gray-900 text-sm leading-tight mb-1">{product.name}</div>
+                                            <span className="inline-block px-2 py-0.5 bg-gray-100 text-gray-600 rounded-md text-[10px] font-bold uppercase tracking-wider mb-1">
                                                 {product.category}
                                             </span>
+                                            <div className="font-black text-gray-900 text-sm">Rp {product.price.toLocaleString('id-ID')}</div>
                                         </div>
-                                        <div className="font-black text-gray-900 text-base">Rp {product.price.toLocaleString('id-ID')}</div>
                                     </div>
                                     <div className="flex gap-2 border-t border-gray-100 pt-3 mt-1">
                                         <button onClick={() => openEditModal(product)} className="flex-1 py-2 bg-white text-gray-700 text-xs font-bold rounded-xl border border-gray-200 hover:bg-gray-50 transition-colors flex items-center justify-center gap-1.5 shadow-sm">
@@ -183,7 +207,7 @@ export default function Index({ products }: Props) {
                                 <table className="w-full text-left border-collapse whitespace-nowrap">
                                     <thead>
                                         <tr className="bg-gray-50 border-b border-gray-200 text-gray-500 text-[11px] uppercase tracking-widest">
-                                            <th className="px-6 py-5 font-bold w-24 text-center">ID Menu</th>
+                                            <th className="px-6 py-5 font-bold w-20 text-center">Foto</th>
                                             <th className="px-6 py-5 font-bold">Nama Produk</th>
                                             <th className="px-6 py-5 font-bold text-center">Kategori</th>
                                             <th className="px-6 py-5 font-bold text-right">Harga</th>
@@ -193,7 +217,15 @@ export default function Index({ products }: Props) {
                                     <tbody className="divide-y divide-gray-100 text-sm">
                                         {filteredProducts.map((product) => (
                                             <tr key={product.id} className="hover:bg-blue-50/50 transition-colors group">
-                                                <td className="px-6 py-4 font-bold text-gray-400 text-center">#{product.id}</td>
+                                                <td className="px-6 py-3 text-center">
+                                                    <div className="w-12 h-12 rounded-xl bg-gray-100 border border-gray-200 overflow-hidden mx-auto flex items-center justify-center">
+                                                        {product.image ? (
+                                                            <img src={product.image} alt={product.name} className="w-full h-full object-cover" />
+                                                        ) : (
+                                                            <svg className="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                                        )}
+                                                    </div>
+                                                </td>
                                                 <td className="px-6 py-4 font-bold text-gray-900">{product.name}</td>
                                                 <td className="px-6 py-4 text-center">
                                                     <span className="px-3 py-1.5 rounded-lg text-xs font-bold bg-gray-100 text-gray-700">
@@ -232,12 +264,11 @@ export default function Index({ products }: Props) {
                 </div>
             </div>
 
-            {/* Modal Form Tambah/Edit */}
             {isModalOpen && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center px-4">
+                <div className="fixed inset-0 z-60 flex items-center justify-center px-4">
                     <div className="absolute inset-0 bg-gray-900/40 backdrop-blur-sm" onClick={closeModal}></div>
-                    <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl z-10 overflow-hidden transform transition-all">
-                        <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-white">
+                    <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl z-10 overflow-hidden transform transition-all max-h-[90vh] flex flex-col">
+                        <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-white shrink-0">
                             <h3 className="text-xl font-extrabold text-gray-900 tracking-tight">
                                 {modalMode === 'add' ? 'Tambah Menu Baru' : 'Edit Menu'}
                             </h3>
@@ -245,7 +276,28 @@ export default function Index({ products }: Props) {
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
                             </button>
                         </div>
-                        <form onSubmit={handleSubmit} className="p-6 space-y-5 bg-gray-50/30">
+                        <form onSubmit={handleSubmit} className="p-6 space-y-4 bg-gray-50/30 overflow-y-auto flex-1">
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-2">Foto Produk (Opsional)</label>
+                                <div className="flex items-center gap-4">
+                                    <div className="w-20 h-20 rounded-2xl bg-gray-100 border border-gray-200 overflow-hidden shrink-0 flex items-center justify-center relative group">
+                                        {previewImage ? (
+                                            <img src={previewImage} alt="Preview" className="w-full h-full object-cover" />
+                                        ) : (
+                                            <svg className="w-8 h-8 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                        )}
+                                    </div>
+                                    <div className="flex-1">
+                                        <label className="cursor-pointer px-4 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 hover:bg-gray-50 transition-colors shadow-sm inline-block">
+                                            Pilih Gambar
+                                            <input type="file" className="hidden" accept="image/*" onChange={handleImageChange} />
+                                        </label>
+                                        <p className="text-[11px] text-gray-400 mt-1.5">Format: JPG, PNG, WEBP. Maks 2MB.</p>
+                                        {errors.image && <p className="text-red-500 text-xs mt-1 font-bold">{errors.image}</p>}
+                                    </div>
+                                </div>
+                            </div>
+
                             <div>
                                 <label className="block text-sm font-bold text-gray-700 mb-2">Nama Produk</label>
                                 <input 
@@ -288,7 +340,7 @@ export default function Index({ products }: Props) {
                                 {errors.price && <p className="text-red-500 text-xs mt-1.5 font-bold">{errors.price}</p>}
                             </div>
 
-                            <div className="pt-4 flex gap-3">
+                            <div className="pt-2 flex gap-3">
                                 <button type="button" onClick={closeModal} className="flex-1 px-4 py-3.5 bg-white text-gray-700 rounded-xl font-bold hover:bg-gray-50 transition-colors border border-gray-200 shadow-sm text-sm">Batal</button>
                                 <button type="submit" disabled={processing} className="flex-1 px-4 py-3.5 bg-gray-900 text-white rounded-xl font-bold hover:bg-black transition-colors disabled:opacity-50 shadow-sm text-sm active:scale-[0.98]">
                                     {processing ? 'Menyimpan...' : 'Simpan Menu'}
@@ -299,9 +351,8 @@ export default function Index({ products }: Props) {
                 </div>
             )}
 
-            {/* Modal Konfirmasi Hapus */}
             {isDeleteModalOpen && (
-                <div className="fixed inset-0 z-[70] flex items-center justify-center px-4">
+                <div className="fixed inset-0 z-70 flex items-center justify-center px-4">
                     <div className="absolute inset-0 bg-gray-900/40 backdrop-blur-sm" onClick={cancelDelete}></div>
                     <div className="bg-white w-full max-w-sm rounded-3xl shadow-2xl z-10 overflow-hidden transform transition-all p-7 text-center">
                         <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-5 shadow-inner">

@@ -14,7 +14,9 @@ class DashboardController extends Controller
     {
         $today = Carbon::today('Asia/Jakarta');
 
-        $transactionsToday = Transaction::whereDate('created_at', $today)->get();
+        $transactionsToday = Transaction::whereDate('created_at', $today)
+            ->where('status', 'Selesai')
+            ->get();
 
         $totalPendapatan = $transactionsToday->sum('total_price');
         $totalTransaksi = $transactionsToday->count();
@@ -22,7 +24,7 @@ class DashboardController extends Controller
         $rataRata = $totalTransaksi > 0 ? $totalPendapatan / $totalTransaksi : 0;
 
         $menuTerlaris = TransactionItem::whereHas('transaction', function($q) use ($today) {
-            $q->whereDate('created_at', $today);
+            $q->whereDate('created_at', $today)->where('status', 'Selesai');
         })
         ->select('product_name', DB::raw('SUM(quantity) as total_sold'), DB::raw('MAX(price) as price'))
         ->groupBy('product_name')

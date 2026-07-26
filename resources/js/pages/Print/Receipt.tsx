@@ -51,7 +51,7 @@ export default function Receipt({ transaction }: Props) {
             <div className="border-b border-black border-dashed pb-2 mb-2 space-y-2">
                 {transaction.items.map((item, idx) => (
                     <div key={idx}>
-                        <div className="font-bold uppercase break-words leading-tight mb-0.5">{item.name}</div>
+                        <div className="font-bold uppercase wrap-break-words leading-tight mb-0.5">{item.name}</div>
                         <div className="flex justify-between">
                             <span>{item.qty} x {item.price.toLocaleString('id-ID')}</span>
                             <span>{(item.qty * item.price).toLocaleString('id-ID')}</span>
